@@ -1,0 +1,284 @@
+{% extends 'users/UserHome.html' %}
+
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+.container-box{
+width:80%;
+margin:auto;
+margin-top:40px;
+font-family:Arial, sans-serif;
+}
+
+.upload-box{
+background:#f5f7fa;
+padding:25px;
+border-radius:10px;
+box-shadow:0px 2px 8px rgba(0,0,0,0.1);
+}
+
+.upload-box input,
+.upload-box textarea{
+width:100%;
+padding:10px;
+border:1px solid #ccc;
+border-radius:5px;
+}
+
+.upload-box button{
+background:#007bff;
+color:white;
+border:none;
+padding:10px 20px;
+border-radius:6px;
+cursor:pointer;
+}
+
+.upload-box button:hover{
+background:#0056b3;
+}
+
+.lang-list{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:10px;
+margin-top:10px;
+}
+
+.lang-item{
+display:flex;
+align-items:center;
+gap:12px;
+background:#fff;
+padding:10px;
+border-radius:6px;
+border:1px solid #ddd;
+}
+
+.lang-item input{
+width:18px;
+height:18px;
+cursor:pointer;
+}
+
+.file-grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:20px;
+margin-top:15px;
+}
+
+.file-card{
+border:1px solid #ddd;
+padding:20px;
+border-radius:10px;
+text-align:center;
+background:white;
+box-shadow:0px 2px 6px rgba(0,0,0,0.1);
+transition:0.3s;
+}
+
+.file-card:hover{
+transform:scale(1.05);
+}
+
+.download-btn{
+display:inline-block;
+margin-top:10px;
+padding:8px 15px;
+background:#28a745;
+color:white;
+text-decoration:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+.file-type{
+font-size:13px;
+color:#555;
+margin-top:5px;
+}
+
+.file-name {
+display: -webkit-box;
+-webkit-line-clamp: 2;
+-webkit-box-orient: vertical;
+overflow: hidden;
+word-break: break-word;
+font-size: 14px;
+}
+
+.lang-title{
+margin-top:30px;
+font-size:18px;
+font-weight:bold;
+color:#333;
+}
+
+.select-all-box{
+margin:10px 0 15px 0;
+display:flex;
+align-items:center;
+gap:10px;
+}
+</style>
+
+
+<div class="container-box">
+
+<h2>📄 Text Translation</h2>
+
+<div class="upload-box">
+
+<form method="POST" enctype="multipart/form-data">
+{% csrf_token %}
+
+<label><b>Upload File</b> (PDF / DOCX / TXT)</label><br><br>
+<input type="file" name="question_file" accept=".pdf,.docx,.txt">
+
+<br><br>
+
+<label><b>OR Enter Text</b></label><br><br>
+<textarea name="manual_text" rows="5" placeholder="Type your text here..."></textarea>
+
+<br><br>
+
+<label><b>Select Languages</b></label>
+
+<div class="select-all-box">
+<label>
+<input type="checkbox" onclick="toggleAll(this)">
+<b>Select All</b>
+</label>
+</div>
+
+<div class="lang-list">
+{% for lang in language_options %}
+<div class="lang-item">
+<input type="checkbox" name="languages" value="{{ lang }}" class="lang-checkbox">
+<span>{{ lang }}</span>
+</div>
+{% endfor %}
+</div>
+
+<br>
+<button type="submit"> Start Translation</button>
+</form>
+
+{% if is_limit_reached %}
+
+<div style="margin-top:20px; padding:15px; background:#fff3f3; border-radius:8px; border:1px solid #ffcccc;">
+
+    <p style="color:red; font-weight:bold; margin-bottom:10px;">
+        ⚠ Limit reached. Please request access.
+    </p>
+
+    <form action="{% url 'raise_request' %}" method="post">
+        {% csrf_token %}
+        <button type="submit" style="padding:10px 20px; background:red; color:white; border:none; border-radius:6px; cursor:pointer;">
+            Request More Access
+        </button>
+    </form>
+
+</div>
+
+{% endif %}
+</div>
+
+
+<!-- ✅ ACCURACY -->
+{% if accuracy %}
+<h3 style="margin-top:20px; color:green;">
+📊 Overall Accuracy: {{ accuracy }}%
+</h3>
+{% endif %}
+
+<!-- 🔥 OUTPUT FILES -->
+{% if translated_files %}
+
+<h3 style="margin-top:30px;">✅ Translated Files</h3>
+
+{% for lang, files in translated_files.items %}
+
+<div class="lang-title">🌐 {{ lang }} Files</div>
+
+<div class="file-grid">
+
+{% for file in files %}
+
+<div class="file-card">
+
+<p class="file-name"><b>{{ file.type }}</b></p>
+
+<!-- 📄 PDF -->
+{% if file.type == "pdf" %}
+<div class="file-type">📄 PDF</div>
+
+<a href="{{ file.url }}" class="download-btn" download>
+⬇ Download
+</a>
+
+<!-- 📝 DOCX -->
+{% elif file.type == "docx" %}
+<div class="file-type">📝 DOCX</div>
+
+<a href="{{ file.url }}" class="download-btn" download>
+⬇ Download
+</a>
+
+<!-- 🔊 AUDIO -->
+{% elif file.type == "audio" %}
+<div class="file-type">🔊 AUDIO</div>
+
+<!-- ✅ Direct Audio Player -->
+<audio controls preload="auto" style="width:100%; margin-top:10px;">
+    <source src="{{ file.url }}">
+    Your browser does not support audio.
+</audio>
+<p style="font-size:12px; color:gray;">{{ file.url }}</p>
+
+<!-- Optional Play Button -->
+
+{% endif %}
+
+</div>
+
+{% endfor %}
+
+</div>
+
+{% endfor %}
+
+{% endif %}
+
+</div>
+
+
+<script>
+function toggleAll(source) {
+let checkboxes = document.getElementsByName('languages');
+for (let i = 0; i < checkboxes.length; i++) {
+checkboxes[i].checked = source.checked;
+}
+}
+
+</script>
+
+
+{% if messages %}
+<script>
+      {% for message in messages %}
+Swal.fire({
+icon: "{% if message.tags == 'error' %}error{% else %}success{% endif %}",
+title: "{{ message|escapejs }}",
+width: 300,
+padding: "1em",
+timer: 2000
+});
+{% endfor %}
+</script>
+{% endif %}
+
+{% endblock %}  
